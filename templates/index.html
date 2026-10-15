@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ru">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Auto Parts Comparison</title>
+		<link rel="stylesheet" href="/static/styles.css" />
+		<link
+			rel="stylesheet"
+			href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+		/>
+	</head>
+	<body>
+		<div class="container">
+			<!-- Заголовок -->
+			<div class="header">
+				<div class="logo">
+					<i class="fas fa-car"></i>
+					AutoParts
+				</div>
+				<div class="subtitle">Сравнение цен на автозапчасти</div>
+				<div class="version">Версия 0.0.1</div>
+			</div>
+
+			<!-- Поисковая строка -->
+			<div class="search-container">
+				<div class="input-group">
+					<input
+						type="text"
+						id="carModelInput"
+						placeholder="Введите название автомобиля (например: Camry, Golf, Granta)"
+						autocomplete="off"
+					/>
+					<button id="searchBtn"><i class="fas fa-search"></i> Найти</button>
+				</div>
+
+				<div class="suggestions">
+					<span class="suggestion-label">Популярные модели:</span>
+					<div class="suggestion-buttons">
+						<button class="suggestion-btn" data-model="Camry">
+							Toyota Camry
+						</button>
+						<button class="suggestion-btn" data-model="Golf">
+							Volkswagen Golf
+						</button>
+						<button class="suggestion-btn" data-model="Focus">
+							Ford Focus
+						</button>
+						<button class="suggestion-btn" data-model="Granta">
+							Lada Granta
+						</button>
+						<button class="suggestion-btn" data-model="Corsa D">
+							Opel Corsa D
+						</button>
+					</div>
+				</div>
+			</div>
+
+			<!-- Результаты поиска -->
+			<div
+				class="results-container"
+				id="resultsContainer"
+				style="display: none"
+			>
+				<div class="results-header">
+					<h3 id="resultsTitle">Результаты поиска</h3>
+					<button class="close-results" id="closeResultsBtn">
+						<i class="fas fa-times"></i>
+					</button>
+				</div>
+				<div class="results-content" id="resultsContent">
+					<!-- Результаты будут загружены здесь -->
+				</div>
+			</div>
+
+			<!-- Основные функции API -->
+			<div class="api-functions">
+				<h3><i class="fas fa-sliders-h"></i> Доступные функции</h3>
+
+				<div class="function-grid">
+					<!-- Группа 1: Основной поиск -->
+					<div class="function-group">
+						<h4><i class="fas fa-search"></i> Поиск запчастей</h4>
+						<button
+							class="api-btn"
+							data-endpoint="/parts/"
+							data-needs-input="true"
+						>
+							<i class="fas fa-cogs"></i> Все запчасти
+						</button>
+						<button
+							class="api-btn"
+							data-endpoint="/body-parts/"
+							data-needs-input="true"
+						>
+							<i class="fas fa-car-crash"></i> Кузовные детали
+						</button>
+
+						<button class="api-btn" data-endpoint="/consumables/" data-needs-input="true">
+        			<i class="fas fa-oil-can"></i> Расходники для ТО
+    				</button>
+					</div>
+
+					<!-- Группа 2: Сравнение и анализ -->
+					<div class="function-group">
+						<h4><i class="fas fa-chart-line"></i> Анализ и сравнение</h4>
+						<button
+							class="api-btn"
+							data-endpoint="/statistics/"
+							data-needs-input="true"
+						>
+							<i class="fas fa-chart-bar"></i> Статистика
+						</button>
+						<button
+							class="api-btn"
+							data-endpoint="/manufacturers/"
+							data-needs-input="true"
+						>
+							<i class="fas fa-industry"></i> Производители
+						</button>
+						<button
+							class="api-btn"
+							data-endpoint="/compare/"
+							data-needs-two-inputs="true"
+						>
+							<i class="fas fa-balance-scale"></i> Сравнить два авто
+						</button>
+					</div>
+
+			<!-- Группа 3: Цены -->
+		<div class="function-group">
+
+			<h4><i class="fas fa-tags"></i> Цены</h4>
+
+			 <!-- Дорогие/дешёвые авто -->
+				<button class="api-btn" onclick="loadExpensiveCars()">
+						<i class="fas fa-crown"></i> Авто с дорогими запчастями
+				</button>
+
+				<button class="api-btn" onclick="loadCheapestCars()">
+						<i class="fas fa-wallet"></i> Авто с дешевыми запчастями
+				</button>
+			
+		</div>
+
+			<!-- Статус -->
+			<div class="status" id="statusMessage">
+				Готов к работе. Введите название автомобиля.
+			</div>
+		</div>
+
+		<!-- Модальное окно для ввода второго автомобиля -->
+		<div class="modal" id="comparisonModal" style="display: none">
+			<div class="modal-content">
+				<div class="modal-header">
+					<h3>Сравнение автомобилей</h3>
+					<button class="close-modal" id="closeModalBtn">
+						<i class="fas fa-times"></i>
+					</button>
+				</div>
+				<div class="modal-body">
+					<p>Вы выбрали сравнение. Введите название второго автомобиля:</p>
+					<input
+						type="text"
+						id="secondCarInput"
+						placeholder="Введите название второго автомобиля"
+					/>
+					<div class="modal-buttons">
+						<button id="cancelCompareBtn">Отмена</button>
+						<button id="confirmCompareBtn">Сравнить</button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<script src="/static/script.js"></script>
+	</body>
+</html>
