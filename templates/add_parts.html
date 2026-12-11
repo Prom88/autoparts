@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Добавление данных - Auto Parts</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f5f5f5; color: #333; line-height: 1.6; }
+        .container { max-width: 1000px; margin: 0 auto; padding: 20px; }
+        header { background: #2c3e50; color: white; padding: 20px; border-radius: 8px 8px 0 0; margin-bottom: 20px; }
+        header h1 { margin: 0; font-size: 24px; }
+        header p { margin: 5px 0 0; opacity: 0.9; font-size: 14px; }
+        .nav { margin-bottom: 20px; }
+        .nav a { display: inline-block; padding: 10px 15px; background: #ecf0f1; color: #2c3e50; text-decoration: none; border-radius: 4px; margin-right: 10px; font-size: 14px; }
+        .nav a:hover { background: #bdc3c7; }
+        .nav a.active { background: #3498db; color: white; }
+        .card { background: white; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 30px; overflow: hidden; }
+        .card-header { background: #34495e; color: white; padding: 15px 20px; font-size: 18px; font-weight: 600; }
+        .card-body { padding: 20px; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group label { margin-bottom: 6px; font-size: 14px; font-weight: 600; color: #2c3e50; }
+        .form-group input, .form-group select { padding: 10px; border: 1px solid #bdc3c7; border-radius: 4px; font-size: 14px; }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: #3498db; }
+        .form-group.full { grid-column: 1 / -1; }
+        button.btn-submit { background: #27ae60; color: white; border: none; padding: 12px 24px; border-radius: 4px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+        button.btn-submit:hover { background: #219a52; }
+        button.btn-submit:disabled { background: #95a5a6; cursor: not-allowed; }
+        .result { margin-top: 15px; padding: 12px; border-radius: 4px; display: none; }
+        .result.success { background: #d5f5e3; color: #27ae60; border: 1px solid #27ae60; }
+        .result.error { background: #fadbd8; color: #c0392b; border: 1px solid #c0392b; }
+        .tab-container { display: none; }
+        .tab-container.active { display: block; }
+        .tabs { display: flex; gap: 0; margin-bottom: 0; border-bottom: 2px solid #bdc3c7; }
+        .tab-btn { padding: 12px 24px; background: #ecf0f1; border: none; cursor: pointer; font-size: 14px; font-weight: 600; color: #7f8c8d; border-bottom: 2px solid transparent; transition: all 0.2s; }
+        .tab-btn:hover { background: #d5dbdb; color: #2c3e50; }
+        .tab-btn.active { background: white; color: #3498db; border-bottom-color: #3498db; }
+
+        .table-container { margin-top: 20px; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #ecf0f1; font-size: 13px; }
+        th { background: #34495e; color: white; font-size: 12px; text-transform: uppercase; }
+        tr:nth-child(even) { background: #f9f9f9; }
+        tr:hover { background: #f1f8ff; }
+        .btn-edit { background: #f39c12; color: white; border: none; padding: 6px 12px; border-radius: 3px; font-size: 12px; cursor: pointer; margin-right: 5px; }
+        .btn-edit:hover { background: #e67e22; }
+        .btn-delete { background: #e74c3c; color: white; border: none; padding: 6px 12px; border-radius: 3px; font-size: 12px; cursor: pointer; }
+        .btn-delete:hover { background: #c0392b; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>&#128269; Добавление данных в базу</h1>
+            <p>Auto Parts Comparison API — интерфейс для добавления автомобилей и запчастей</p>
+        </header>
+
+        <div class="nav">
+            <a href="/">&#128200; Главная</a>
+            <a href="/models">&#128640; Модели</a>
+            <a href="/docs">&#128214; API Docs</a>
+            <a href="/add_parts/" class="active">&#128221; Добавить данные</a>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showTab('brands')">&#128221; Бренды</button>
+            <button class="tab-btn" onclick="showTab('models')">&#128640; Модели авто</button>
+            <button class="tab-btn" onclick="showTab('categories')">&#128218; Категории</button>
+            <button class="tab-btn" onclick="showTab('manufacturers')">&#128214; Производители</button>
+            <button class="tab-btn" onclick="showTab('parts')">&#128269; Запчасти</button>
+            <button class="tab-btn" onclick="showTab('compatibility')">&#128640; Совместимость</button>
+        </div>
+
+        <!-- Бренды -->
+        <div id="tab-brands" class="tab-container active">
+            <div class="card">
+                <div class="card-header">&#128221; Добавить бренд автомобиля</div>
+                <div class="card-body">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Название бренда *</label>
+                            <input type="text" id="brand-name" placeholder="например, Toyota">
+                        </div>
+                        <div class="form-group">
+                            <label>Страна</label>
+                            <input type="text" id="brand-country" placeholder="например, Япония">
+                        </div>
+                    </div>
+                    <button class="btn-submit" onclick="addCarBrand()">Добавить бренд</button>
+                    <div id="result-brand" class="result"></div>
+
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Название</th>
+                                    <th>Страна</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody id="brands-table-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Модели -->
+        <div id="tab-models" class="tab-container">
+            <div class="card">
+                <div class="card-header">&#128640; Добавить модель автомобиля</div>
+                <div class="card-body">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Бренд *</label>
+                            <select id="model-brand"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Название модели *</label>
+                            <input type="text" id="model-name" placeholder="например, Camry">
+                        </div>
+                        <div class="form-group">
+                            <label>Годы производства</label>
+                            <input type="text" id="model-years" placeholder="например, 2015-2020">
+                        </div>
+                    </div>
+                    <button class="btn-submit" onclick="addCarModel()">Добавить модель</button>
+                    <div id="result-model" class="result"></div>
+
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Бренд</th>
+                                    <th>Модель</th>
+                                    <th>Годы</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody id="models-table-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Категории -->
+        <div id="tab-categories" class="tab-container">
+            <div class="card">
+                <div class="card-header">&#128218; Добавить категорию запчастей</div>
+                <div class="card-body">
+                    <div class="form-grid">
+                        <div class="form-group full">
+                            <label>Название категории *</label>
+                            <input type="text" id="category-name" placeholder="например, Тормозная система">
+                        </div>
+                        <div class="form-group full">
+                            <label>Описание</label>
+                            <input type="text" id="category-desc" placeholder="Описание категории">
+                        </div>
+                    </div>
+                    <button class="btn-submit" onclick="addPartCategory()">Добавить категорию</button>
+                    <div id="result-category" class="result"></div>
+
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Название</th>
+                                    <th>Описание</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody id="categories-table-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Производители -->
+        <div id="tab-manufacturers" class="tab-container">
+            <div class="card">
+                <div class="card-header">&#128214; Добавить производителя запчастей</div>
+                <div class="card-body">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Название *</label>
+                            <input type="text" id="manufacturer-name" placeholder="например, Bosch">
+                        </div>
+                        <div class="form-group">
+                            <label>Страна</label>
+                            <input type="text" id="manufacturer-country" placeholder="например, Германия">
+                        </div>
+                        <div class="form-group">
+                            <label>Рейтинг качества (1-10)</label>
+                            <input type="number" id="manufacturer-rating" min="1" max="10" value="5">
+                        </div>
+                    </div>
+                    <button class="btn-submit" onclick="addPartManufacturer()">Добавить производителя</button>
+                    <div id="result-manufacturer" class="result"></div>
+
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Название</th>
+                                    <th>Страна</th>
+                                    <th>Рейтинг</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody id="manufacturers-table-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Запчасти -->
+        <div id="tab-parts" class="tab-container">
+            <div class="card">
+                <div class="card-header">&#128269; Добавить запчасть</div>
+                <div class="card-body">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Артикул *</label>
+                            <input type="text" id="part-number" placeholder="например, BP-001">
+                        </div>
+                        <div class="form-group">
+                            <label>Название *</label>
+                            <input type="text" id="part-name" placeholder="например, Тормозная колодка">
+                        </div>
+                        <div class="form-group full">
+                            <label>Описание</label>
+                            <input type="text" id="part-desc" placeholder="Описание запчасти">
+                        </div>
+                        <div class="form-group">
+                            <label>Категория *</label>
+                            <select id="part-category"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Производитель *</label>
+                            <select id="part-manufacturer"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Цена (руб.) *</label>
+                            <input type="number" id="part-price" min="0" step="0.01" placeholder="0.00">
+                        </div>
+                        <div class="form-group">
+                            <label>Количество на складе</label>
+                            <input type="number" id="part-qty" min="0" value="0">
+                        </div>
+                    </div>
+                    <button class="btn-submit" onclick="addAutoPart()">Добавить запчасть</button>
+                    <div id="result-part" class="result"></div>
+
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Артикул</th>
+                                    <th>Название</th>
+                                    <th>Категория</th>
+                                    <th>Цена</th>
+                                    <th>Склад</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody id="parts-table-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Совместимость -->
+        <div id="tab-compatibility" class="tab-container">
+            <div class="card">
+                <div class="card-header">&#128640; Добавить совместимость запчасти с автомобилем</div>
+                <div class="card-body">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Запчасть *</label>
+                            <select id="comp-part"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Автомобиль *</label>
+                            <select id="comp-model"></select>
+                        </div>
+                        <div class="form-group full">
+                            <label>Примечания к совместимости</label>
+                            <input type="text" id="comp-notes" placeholder="например, Оригинальная запчасть">
+                        </div>
+                        <div class="form-group">
+                            <label>Сложность установки (1-5)</label>
+                            <input type="number" id="comp-complexity" min="1" max="5" value="2">
+                        </div>
+                    </div>
+                    <button class="btn-submit" onclick="addPartCompatibility()">Добавить совместимость</button>
+                    <div id="result-comp" class="result"></div>
+
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Запчасть</th>
+                                    <th>Автомобиль</th>
+                                    <th>Примечания</th>
+                                    <th>Сложность</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody id="compatibility-table-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const API = '';
+
+        function showTab(tabId) {
+            document.querySelectorAll('.tab-container').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + tabId).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function showResult(elementId, message, isSuccess) {
+            const el = document.getElementById(elementId);
+            el.textContent = message;
+            el.className = 'result ' + (isSuccess ? 'success' : 'error');
+            el.style.display = 'block';
+            setTimeout(() => { el.style.display = 'none'; }, 5000);
+        }
+
+        async function loadDropdowns() {
+            try {
+                const [brands, categories, manufacturers, models, parts] = await Promise.all([
+                    fetch(API + '/api/car_brands').then(r => r.json()),
+                    fetch(API + '/api/part_categories').then(r => r.json()),
+                    fetch(API + '/api/part_manufacturers').then(r => r.json()),
+                    fetch(API + '/api/car_models').then(r => r.json()),
+                    fetch(API + '/api/auto_parts').then(r => r.json()),
+                ]);
+
+                const modelBrandSelect = document.getElementById('model-brand');
+                brands.forEach(b => {
+                    const opt = document.createElement('option');
+                    opt.value = b.id;
+                    opt.textContent = b.name;
+                    modelBrandSelect.appendChild(opt);
+                });
+
+                const partCatSelect = document.getElementById('part-category');
+                categories.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c.id;
+                    opt.textContent = c.category_name;
+                    partCatSelect.appendChild(opt);
+                });
+
+                const partManufSelect = document.getElementById('part-manufacturer');
+                manufacturers.forEach(m => {
+                    const opt = document.createElement('option');
+                    opt.value = m.id;
+                    opt.textContent = m.name;
+                    partManufSelect.appendChild(opt);
+                });
+
+                const compPartSelect = document.getElementById('comp-part');
+                parts.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = p.part_number + ' — ' + p.name;
+                    compPartSelect.appendChild(opt);
+                });
+
+                const compModelSelect = document.getElementById('comp-model');
+                models.forEach(m => {
+                    const opt = document.createElement('option');
+                    opt.value = m.id;
+                    opt.textContent = (m.brand || '') + ' ' + m.name;
+                    compModelSelect.appendChild(opt);
+                });
+
+            } catch (e) {
+                console.error('Ошибка загрузки справочников:', e);
+            }
+        }
+
+        async function loadBrandsTable() {
+            try {
+                const brands = await fetch(API + '/api/car_brands').then(r => r.json());
+                const tbody = document.getElementById('brands-table-body');
+                tbody.innerHTML = '';
+                brands.forEach(b => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td>${b.id}</td><td>${b.name}</td><td>${b.country || '-'}</td><td><button class="btn-edit" onclick="editCarBrand(${b.id}, '${b.name}', '${b.country || ''}')">Ред.</button><button class="btn-delete" onclick="deleteCarBrand(${b.id})">Уд.</button></td>`;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) { console.error('Ошибка загрузки брендов:', e); }
+        }
+
+        async function loadModelsTable() {
+            try {
+                const models = await fetch(API + '/api/car_models').then(r => r.json());
+                const tbody = document.getElementById('models-table-body');
+                tbody.innerHTML = '';
+                models.forEach(m => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td${m.id}</td><td>' + (${m.brand} || '-') + '</td><td>' + ${m.name} + '</td><td>' + (${m.production_years} || '-') + '</td><td><button class="btn-edit" onclick="editCarModel(${m.id}, ${m.brand_id}, ' + ${m.name} + ', ' + (m.production_years || '') + ')">Ред.</button><button class="btn-delete" onclick="deleteCarModel(${m.id})">Уд.</button></td>`;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) { console.error('Ошибка загрузки моделей:', e); }
+        }
+
+        async function loadCategoriesTable() {
+            try {
+                const categories = await fetch(API + '/api/part_categories').then(r => r.json());
+                const tbody = document.getElementById('categories-table-body');
+                tbody.innerHTML = '';
+                categories.forEach(c => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td' + ${c.id} + '</td><td>' + ${c.category_name} + '</td><td>' + (${c.description} || '-') + '</td><td><button class="btn-edit" onclick="editPartCategory(${c.id}, ' + ${c.category_name} + ', ' + (${c.description} || '') + ')">Ред.</button><button class="btn-delete" onclick="deletePartCategory(${c.id})">Уд.</button></td>`;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) { console.error('Ошибка загрузки категорий:', e); }
+        }
+
+        async function loadManufacturersTable() {
+            try {
+                const manufacturers = await fetch(API + '/api/part_manufacturers').then(r => r.json());
+                const tbody = document.getElementById('manufacturers-table-body');
+                tbody.innerHTML = '';
+                manufacturers.forEach(m => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td' + ${m.id} + '</td><td>' + ${m.name} + '</td><td>' + (${m.country} || '-') + '</td><td>' + (${m.quality_rating} || '-') + '</td><td><button class="btn-edit" onclick="editPartManufacturer(${m.id}, ' + ${m.name} + ', ' + (${m.country} || '') + ', ${m.quality_rating || 0})">Ред.</button><button class="btn-delete" onclick="deletePartManufacturer(${m.id})">Уд.</button></td>`;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) { console.error('Ошибка загрузки производителей:', e); }
+        }
+
+        async function loadPartsTable() {
+            try {
+                const parts = await fetch(API + '/api/auto_parts').then(r => r.json());
+                const tbody = document.getElementById('parts-table-body');
+                tbody.innerHTML = '';
+                parts.forEach(p => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td' + ${p.id} + '</td><td>' + ${p.part_number} + '</td><td>' + ${p.name} + '</td><td>' + ${p.category_id} + '</td><td>' + ${p.price} + '</td><td>' + ${p.quantity_in_stock} + '</td><td><button class="btn-edit" onclick="editAutoPart(${p.id}, ' + ${p.part_number} + ', \'${p.name}\', ' + (${p.description} || '') + ', ${p.category_id}, ${p.manufacturer_id}, ${p.price}, ${p.quantity_in_stock})">Ред.</button><button class="btn-delete" onclick="deleteAutoPart(${p.id})">Уд.</button></td>`;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) { console.error('Ошибка загрузки запчастей:', e); }
+        }
+
+        async function loadCompatibilityTable() {
+            try {
+                const comps = await fetch(API + '/api/part_compatibility').then(r => r.json());
+                const tbody = document.getElementById('compatibility-table-body');
+                tbody.innerHTML = '';
+                comps.forEach(c => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td' + ${c.id} + '</td><td>' + ${c.part_id} + '</td><td>' + ${c.car_model_id} + '</td><td>' + (${c.compatibility_notes} || '-') + '</td><td>' + ${c.installation_complexity} + '</td><td><button class="btn-edit" onclick="editPartCompatibility(${c.id}, ${c.part_id}, ${c.car_model_id}, ' + (${c.compatibility_notes} || '') + ', ${c.installation_complexity})">Ред.</button><button class="btn-delete" onclick="deletePartCompatibility(${c.id})">Уд.</button></td>`;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) { console.error('Ошибка загрузки совместимости:', e); }
+        }
+
+        async function deleteCarBrand(id) {
+            if (!confirm('Удалить бренд id=' + id + '?')) return;
+            try {
+                const res = await fetch(API + '/api/car_brands/' + id, { method: 'DELETE' });
+                const data = await res.json();
+                if (res.ok) {
+                    showResult('result-brand', data.message, true);
+                    loadBrandsTable();
+                    loadDropdowns();
+                } else {
+                    showResult('result-brand', data.detail || 'Ошибка', false);
+                }
+            } catch (e) { showResult('result-brand', 'Ошибка сети: ' + e.message, false); }
+        }
+
+        async function deleteCarModel(id) {
+            if (!confirm('Удалить модель id=' + id + '?')) return;
+            try {
+                const res = await fetch(API + '/api/car_models/' + id, { method: 'DELETE' });
+                const data = await res.json();
+                if (res.ok) {
+                    showResult('result-model', data.message, true);
+                    loadModelsTable();
+                    loadDropdowns();
+                } else {
+                    showResult('result-model', data.detail || 'Ошибка', false);
+                }
+            } catch (e) { showResult('result-model', 'Ошибка сети: ' + e.message, false); }
+        }
+
+        async function deletePartCategory(id) {
+            if (!confirm('Удалить категорию id=' + id + '?')) return;
+            try {
+                const res = await fetch(API + '/api/part_categories/' + id, { method: 'DELETE' });
+                const data = await res.json();
+                if (res.ok) {
+                    showResult('result-category', data.message, true);
+                    loadCategoriesTable();
+                    loadDropdowns();
+                } else {
+                    showResult('result-category', data.detail || 'Ошибка', false);
+                }
+            } catch (e) { showResult('result-category', 'Ошибка сети: ' + e.message, false); }
+        }
+
+        async function deletePartManufacturer(id) {
+            if (!confirm('Удалить производителя id=' + id + '?')) return;
+            try {
+                const res = await fetch(API + '/api/part_manufacturers/' + id, { method: 'DELETE' });
+                const data = await res.json();
+                if (res.ok) {
+                    showResult('result-manufacturer', data.message, true);
+                    loadManufacturersTable();
+                    loadDropdowns();
+                } else {
+                    showResult('result-manufacturer', data.detail || 'Ошибка', false);
+                }
+            } catch (e) { showResult('result-manufacturer', 'Ошибка сети: ' + e.message, false); }
+        }
+
+        async function deleteAutoPart(id) {
+            if (!confirm('Удалить запчасть id=' + id + '?')) return;
+            try {
+                const res = await fetch(API + '/api/auto_parts/' + id, { method: 'DELETE' });
+                const data = await res.json();
+                if (res.ok) {
+                    showResult('result-part', data.message, true);
+                    loadPartsTable();
+                    loadDropdowns();
+                } else {
+                    showResult('result-part', data.detail || 'Ошибка', false);
+                }
+            } catch (e) { showResult('result-part', 'Ошибка сети: ' + e.message, false); }
+        }
+
+        async function deletePartCompatibility(id) {
+            if (!confirm('Удалить совместимость id=' + id + '?')) return;
+            try {
+                const res = await fetch(API + '/api/part_compatibility/' + id, { method: 'DELETE' });
+                const data = await res.json();
+                if (res.ok) {
+                    showResult('result-comp', data.message, true);
+                    loadCompatibilityTable();
+                    loadDropdowns();
+                } else {
+                    showResult('result-comp', data.detail || 'Ошибка', false);
+                }
+            } catch (e) { showResult('result-comp', 'Ошибка сети: ' + e.message, false); }
+        }
+
+        async function addCarBrand() {
+            const name = document.getElementById('brand-name').value.trim();
+            const country = document.getElementById('brand-country').value.trim();
+            try {
+                const res = await fetch(API + '/api/car_brands', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({name, country})
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showResult('result-brand', data.message, true);
+                    document.getElementById('brand-name').value = '';
+                    document.getElementById('brand-country').value = '';
+                    loadDropdowns();
+                } else {
+                    showResult('result-brand', data.detail || 'Ошибка', false);
+                }
+            } catch (e) {
+                showResult('result-brand', 'Ошибка сети: ' + e.message, false);
+            }
+        }
+
+        async function addCarModel() {
+            const brand_id = document.getElementById('model-brand').value;
+            const name = document.getElementById('model-name').value.trim();
+            const years = document.getElementById('model-years').value.trim();
+            try {
+                const res = await fetch(API + '/api/car_models', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({brand_id, name, production_years: years})
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showResult('result-model', data.message, true);
+                    document.getElementById('model-name').value = '';
+                    document.getElementById('model-years').value = '';
+                    loadDropdowns();
+                } else {
+                    showResult('result-model', data.detail || 'Ошибка', false);
+                }
+            } catch (e) {
+                showResult('result-model', 'Ошибка сети: ' + e.message, false);
+            }
+        }
+
+        async function addPartCategory() {
+            const name = document.getElementById('category-name').value.trim();
+            const desc = document.getElementById('category-desc').value.trim();
+            try {
+                const res = await fetch(API + '/api/part_categories', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({category_name: name, description: desc})
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showResult('result-category', data.message, true);
+                    document.getElementById('category-name').value = '';
+                    document.getElementById('category-desc').value = '';
+                    loadDropdowns();
+                } else {
+                    showResult('result-category', data.detail || 'Ошибка', false);
+                }
+            } catch (e) {
+                showResult('result-category', 'Ошибка сети: ' + e.message, false);
+            }
+        }
+
+        async function addPartManufacturer() {
+            const name = document.getElementById('manufacturer-name').value.trim();
+            const country = document.getElementById('manufacturer-country').value.trim();
+            const rating = document.getElementById('manufacturer-rating').value;
+            try {
+                const res = await fetch(API + '/api/part_manufacturers', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({name, country, quality_rating: parseInt(rating)})
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showResult('result-manufacturer', data.message, true);
+                    document.getElementById('manufacturer-name').value = '';
+                    document.getElementById('manufacturer-country').value = '';
+                    loadDropdowns();
+                } else {
+                    showResult('result-manufacturer', data.detail || 'Ошибка', false);
+                }
+            } catch (e) {
+                showResult('result-manufacturer', 'Ошибка сети: ' + e.message, false);
+            }
+        }
+
+        async function addAutoPart() {
+            const part_number = document.getElementById('part-number').value.trim();
+            const name = document.getElementById('part-name').value.trim();
+            const desc = document.getElementById('part-desc').value.trim();
+            const category_id = document.getElementById('part-category').value;
+            const manufacturer_id = document.getElementById('part-manufacturer').value;
+            const price = document.getElementById('part-price').value;
+            const qty = document.getElementById('part-qty').value;
+            try {
+                const res = await fetch(API + '/api/auto_parts', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        part_number, name, description,
+                        category_id: parseInt(category_id),
+                        manufacturer_id: parseInt(manufacturer_id),
+                        price: parseFloat(price),
+                        quantity_in_stock: parseInt(qty)
+                    })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showResult('result-part', data.message, true);
+                    document.getElementById('part-number').value = '';
+                    document.getElementById('part-name').value = '';
+                    document.getElementById('part-desc').value = '';
+                    document.getElementById('part-price').value = '';
+                    document.getElementById('part-qty').value = '0';
+                    loadDropdowns();
+                } else {
+                    showResult('result-part', data.detail || 'Ошибка', false);
+                }
+            } catch (e) {
+                showResult('result-part', 'Ошибка сети: ' + e.message, false);
+            }
+        }
+
+        async function addPartCompatibility() {
+            const part_id = document.getElementById('comp-part').value;
+            const car_model_id = document.getElementById('comp-model').value;
+            const notes = document.getElementById('comp-notes').value.trim();
+            const complexity = document.getElementById('comp-complexity').value;
+            try {
+                const res = await fetch(API + '/api/part_compatibility', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        part_id: parseInt(part_id),
+                        car_model_id: parseInt(car_model_id),
+                        compatibility_notes: notes,
+                        installation_complexity: parseInt(complexity)
+                    })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showResult('result-comp', data.message, true);
+                    document.getElementById('comp-notes').value = '';
+                    document.getElementById('comp-complexity').value = '2';
+                } else {
+                    showResult('result-comp', data.detail || 'Ошибка', false);
+                }
+            } catch (e) {
+                showResult('result-comp', 'Ошибка сети: ' + e.message, false);
+            }
+        }
+
+        loadDropdowns();
+    
+        loadBrandsTable();
+        loadModelsTable();
+        loadCategoriesTable();
+        loadManufacturersTable();
+        loadPartsTable();
+        loadCompatibilityTable();
+    </script>
+</body>
+</html>

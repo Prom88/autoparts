@@ -7,8 +7,11 @@ import database
 import models
 from datetime import datetime
 import os
-import sqlite3
 import json
+import webview
+import time
+import threading
+# uvicorn main:app --reload
 
 app = FastAPI(
     title="Auto Parts Comparison API",
@@ -123,21 +126,30 @@ async def get_parts_by_car_model(
         if not parts_data:
             # Попробуем найти похожие модели
             try:
-                conn = sqlite3.connect('auto_parts.db')
-                cursor = conn.cursor()
-                cursor.execute("""
-                    SELECT cm.name, cb.name as brand
-                    FROM car_models cm
-                    JOIN car_brands cb ON cm.brand_id = cb.id
-                    WHERE LOWER(cm.name) LIKE LOWER(?) 
-                       OR cm.name LIKE '%' || ? || '%'
-                    LIMIT 5
-                """, (f"%{car_model}%", car_model))
-                
-                similar_models = cursor.fetchall()
-                conn.close()
-                
-                suggestions = [f"{brand} {model}" for model, brand in similar_models]
+                similar_models = list(db.db.car_models.aggregate([
+                    {
+                        "$lookup": {
+                            "from": "car_brands",
+                            "localField": "brand_id",
+                            "foreignField": "id",
+                            "as": "brand_info",
+                        }
+                    },
+                    {
+                        "$addFields": {
+                            "brand_name": {"$arrayElemAt": ["$brand_info.name", 0]},
+                        }
+                    },
+                    {
+                        "$match": {
+                            "$or": [
+                                {"name": {"$regex": car_model, "$options": "i"}},
+                            ]
+                        }
+                    },
+                    {"$limit": 5},
+                ]))
+                suggestions = [f"{m.get('brand_name', '')} {m.get('name', '')}" for m in similar_models]
                 
                 raise HTTPException(
                     status_code=404,
@@ -526,6 +538,358 @@ async def get_consumables(car_model: str):
         raise HTTPException(status_code=500, detail=f"Ошибка при получении расходников: {str(e)}")
 
 
+@app.get("/add_parts/", response_class=HTMLResponse, summary="Интерфейс добавления данных")
+async def add_parts_page():
+    """Страница с формами для добавления автомобилей и запчастей"""
+    template_path = os.path.join("templates", "add_parts.html")
+    try:
+        with open(template_path, "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read(), status_code=200)
+    except FileNotFoundError:
+        return HTMLResponse(content="""
+        <!DOCTYPE html>
+        <html>
+        <head><title>Add Parts</title></head>
+        <body>
+        <h1>Ошибка: файл templates/add_parts.html не найден</h1>
+        <p><a href="/">На главную</a></p>
+        </body>
+        </html>
+        """, status_code=404)
+
+
+@app.get("/api/car_brands", summary="Список брендов для выпадающего списка")
+async def api_get_car_brands():
+    try:
+        return db.get_car_brands()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/part_categories", summary="Список категорий для выпадающего списка")
+async def api_get_part_categories():
+    try:
+        return db.get_part_categories()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/part_manufacturers", summary="Список производителей для выпадающего списка")
+async def api_get_part_manufacturers():
+    try:
+        return db.get_part_manufacturers()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/car_models", summary="Список моделей для выпадающего списка")
+async def api_get_car_models():
+    try:
+        return db.get_car_models()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/auto_parts", summary="Список запчастей для выпадающего списка")
+async def api_get_auto_parts():
+    try:
+        return db.get_auto_parts()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/car_brands", summary="Добавить бренд автомобиля")
+async def add_car_brand(brand: Dict[str, Any]):
+    try:
+        name = brand.get("name", "")
+        country = brand.get("country", "")
+        if not name:
+            raise HTTPException(status_code=400, detail="Название бренда обязательно")
+        doc_id = db.insert_car_brand(name, country)
+        return {"status": "ok", "id": doc_id, "message": f"Бренд '{name}' добавлен"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.post("/api/car_models", summary="Добавить модель автомобиля")
+async def add_car_model(model: Dict[str, Any]):
+    try:
+        brand_id = int(model.get("brand_id", 0))
+        name = model.get("name", "")
+        production_years = model.get("production_years", "")
+        if not name:
+            raise HTTPException(status_code=400, detail="Название модели обязательно")
+        doc_id = db.insert_car_model(brand_id, name, production_years)
+        return {"status": "ok", "id": doc_id, "message": f"Модель '{name}' добавлена"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.post("/api/part_categories", summary="Добавить категорию запчастей")
+async def add_part_category(category: Dict[str, Any]):
+    try:
+        category_name = category.get("category_name", "")
+        description = category.get("description", "")
+        if not category_name:
+            raise HTTPException(status_code=400, detail="Название категории обязательно")
+        doc_id = db.insert_part_category(category_name, description)
+        return {"status": "ok", "id": doc_id, "message": f"Категория '{category_name}' добавлена"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.post("/api/part_manufacturers", summary="Добавить производителя запчастей")
+async def add_part_manufacturer(manufacturer: Dict[str, Any]):
+    try:
+        name = manufacturer.get("name", "")
+        country = manufacturer.get("country", "")
+        quality_rating = int(manufacturer.get("quality_rating", 0))
+        if not name:
+            raise HTTPException(status_code=400, detail="Название производителя обязательно")
+        doc_id = db.insert_part_manufacturer(name, country, quality_rating)
+        return {"status": "ok", "id": doc_id, "message": f"Производитель '{name}' добавлен"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.post("/api/auto_parts", summary="Добавить запчасть")
+async def add_auto_part(part: Dict[str, Any]):
+    try:
+        part_number = part.get("part_number", "")
+        name = part.get("name", "")
+        description = part.get("description", "")
+        category_id = int(part.get("category_id", 0))
+        manufacturer_id = int(part.get("manufacturer_id", 0))
+        price = float(part.get("price", 0))
+        quantity_in_stock = int(part.get("quantity_in_stock", 0))
+        if not part_number or not name:
+            raise HTTPException(status_code=400, detail="Артикул и название обязательны")
+        doc_id = db.insert_auto_part(part_number, name, description, category_id,
+                                     manufacturer_id, price, quantity_in_stock)
+        return {"status": "ok", "id": doc_id, "message": f"Запчасть '{name}' добавлена"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.post("/api/part_compatibility", summary="Добавить совместимость запчасти")
+async def add_part_compatibility(comp: Dict[str, Any]):
+    try:
+        part_id = int(comp.get("part_id", 0))
+        car_model_id = int(comp.get("car_model_id", 0))
+        compatibility_notes = comp.get("compatibility_notes", "")
+        installation_complexity = int(comp.get("installation_complexity", 2))
+        if part_id == 0 or car_model_id == 0:
+            raise HTTPException(status_code=400, detail="part_id и car_model_id обязательны")
+        doc_id = db.insert_part_compatibility(part_id, car_model_id,
+                                              compatibility_notes, installation_complexity)
+        return {"status": "ok", "id": doc_id, "message": "Совместимость добавлена"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.put("/api/car_brands/{brand_id}", summary="Обновить бренд автомобиля")
+async def put_car_brand(brand_id: int, brand: Dict[str, Any]):
+    try:
+        success = db.update_car_brand(
+            brand_id,
+            name=brand.get("name"),
+            country=brand.get("country"),
+        )
+        if not success:
+            raise HTTPException(status_code=404, detail="Бренд не найден или нет изменений")
+        return {"status": "ok", "message": f"Бренд id={brand_id} обновлён"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.put("/api/car_models/{model_id}", summary="Обновить модель автомобиля")
+async def put_car_model(model_id: int, model: Dict[str, Any]):
+    try:
+        success = db.update_car_model(
+            model_id,
+            brand_id=int(model["brand_id"]) if model.get("brand_id") else None,
+            name=model.get("name"),
+            production_years=model.get("production_years"),
+        )
+        if not success:
+            raise HTTPException(status_code=404, detail="Модель не найдена или нет изменений")
+        return {"status": "ok", "message": f"Модель id={model_id} обновлена"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.put("/api/part_categories/{category_id}", summary="Обновить категорию запчастей")
+async def put_part_category(category_id: int, category: Dict[str, Any]):
+    try:
+        success = db.update_part_category(
+            category_id,
+            category_name=category.get("category_name"),
+            description=category.get("description"),
+        )
+        if not success:
+            raise HTTPException(status_code=404, detail="Категория не найдена или нет изменений")
+        return {"status": "ok", "message": f"Категория id={category_id} обновлена"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.put("/api/part_manufacturers/{manufacturer_id}", summary="Обновить производителя запчастей")
+async def put_part_manufacturer(manufacturer_id: int, manufacturer: Dict[str, Any]):
+    try:
+        success = db.update_part_manufacturer(
+            manufacturer_id,
+            name=manufacturer.get("name"),
+            country=manufacturer.get("country"),
+            quality_rating=int(manufacturer["quality_rating"]) if manufacturer.get("quality_rating") is not None else None,
+        )
+        if not success:
+            raise HTTPException(status_code=404, detail="Производитель не найден или нет изменений")
+        return {"status": "ok", "message": f"Производитель id={manufacturer_id} обновлён"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.put("/api/auto_parts/{part_id}", summary="Обновить запчасть")
+async def put_auto_part(part_id: int, part: Dict[str, Any]):
+    try:
+        success = db.update_auto_part(
+            part_id,
+            part_number=part.get("part_number"),
+            name=part.get("name"),
+            description=part.get("description"),
+            category_id=int(part["category_id"]) if part.get("category_id") else None,
+            manufacturer_id=int(part["manufacturer_id"]) if part.get("manufacturer_id") else None,
+            price=float(part["price"]) if part.get("price") is not None else None,
+            quantity_in_stock=int(part["quantity_in_stock"]) if part.get("quantity_in_stock") is not None else None,
+        )
+        if not success:
+            raise HTTPException(status_code=404, detail="Запчасть не найдена или нет изменений")
+        return {"status": "ok", "message": f"Запчасть id={part_id} обновлена"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.put("/api/part_compatibility/{compatibility_id}", summary="Обновить совместимость запчасти")
+async def put_part_compatibility(compatibility_id: int, comp: Dict[str, Any]):
+    try:
+        success = db.update_part_compatibility(
+            compatibility_id,
+            part_id=int(comp["part_id"]) if comp.get("part_id") else None,
+            car_model_id=int(comp["car_model_id"]) if comp.get("car_model_id") else None,
+            compatibility_notes=comp.get("compatibility_notes"),
+            installation_complexity=int(comp["installation_complexity"]) if comp.get("installation_complexity") is not None else None,
+        )
+        if not success:
+            raise HTTPException(status_code=404, detail="Запись не найдена или нет изменений")
+        return {"status": "ok", "message": f"Совместимость id={compatibility_id} обновлена"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.delete("/api/car_brands/{brand_id}", summary="Удалить бренд автомобиля")
+async def delete_car_brand(brand_id: int):
+    try:
+        success = db.delete_car_brand(brand_id)
+        if not success:
+            raise HTTPException(status_code=404, detail="Бренд не найден")
+        return {"status": "ok", "message": f"Бренд id={brand_id} удалён"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.delete("/api/car_models/{model_id}", summary="Удалить модель автомобиля")
+async def delete_car_model(model_id: int):
+    try:
+        success = db.delete_car_model(model_id)
+        if not success:
+            raise HTTPException(status_code=404, detail="Модель не найдена")
+        return {"status": "ok", "message": f"Модель id={model_id} удалена"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.delete("/api/part_categories/{category_id}", summary="Удалить категорию запчастей")
+async def delete_part_category(category_id: int):
+    try:
+        success = db.delete_part_category(category_id)
+        if not success:
+            raise HTTPException(status_code=404, detail="Категория не найдена")
+        return {"status": "ok", "message": f"Категория id={category_id} удалена"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.delete("/api/part_manufacturers/{manufacturer_id}", summary="Удалить производителя запчастей")
+async def delete_part_manufacturer(manufacturer_id: int):
+    try:
+        success = db.delete_part_manufacturer(manufacturer_id)
+        if not success:
+            raise HTTPException(status_code=404, detail="Производитель не найден")
+        return {"status": "ok", "message": f"Производитель id={manufacturer_id} удалён"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.delete("/api/auto_parts/{part_id}", summary="Удалить запчасть")
+async def delete_auto_part(part_id: int):
+    try:
+        success = db.delete_auto_part(part_id)
+        if not success:
+            raise HTTPException(status_code=404, detail="Запчасть не найдена")
+        return {"status": "ok", "message": f"Запчасть id={part_id} удалена"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+@app.delete("/api/part_compatibility/{compatibility_id}", summary="Удалить совместимость запчасти")
+async def delete_part_compatibility(compatibility_id: int):
+    try:
+        success = db.delete_part_compatibility(compatibility_id)
+        if not success:
+            raise HTTPException(status_code=404, detail="Запись не найдена")
+        return {"status": "ok", "message": f"Совместимость id={compatibility_id} удалена"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+def start_server():
+  uvicorn.run(app, host="127.0.0.1", port=8000, log_level="error")
 
 
 if __name__ == "__main__":
@@ -534,7 +898,9 @@ if __name__ == "__main__":
     # Создаем необходимые директории если их нет
     os.makedirs("templates", exist_ok=True)
     os.makedirs("static", exist_ok=True)
-    
+    server_thread = threading.Thread(target=start_server, daemon=True)
+    server_thread.start()
+
     print("=" * 50)
     print("Auto Parts Comparison API v2.0 с пользовательским интерфейсом")
     print(f"Время запуска: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
@@ -544,10 +910,9 @@ if __name__ == "__main__":
     print("  http://localhost:8000/docs - Документация API")
     print("  http://localhost:8000/models - Все модели автомобилей")
     print("  http://localhost:8000/health - Проверка состояния")
-    print("\nПримеры запросов:")
-    print("  http://localhost:8000/parts/Camry")
-    print("  http://localhost:8000/compare/Camry/Golf")
-    print("  http://localhost:8000/price-comparison/фара")
     print("=" * 50)
     
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+
+
+    webview.create_window('Flask App', "http://127.0.0.1:8000")
+    webview.start()
