@@ -426,7 +426,7 @@
                 tbody.innerHTML = '';
                 models.forEach(m => {
                     const tr = document.createElement('tr');
-                    tr.innerHTML = `<td${m.id}</td><td>' + (${m.brand} || '-') + '</td><td>' + ${m.name} + '</td><td>' + (${m.production_years} || '-') + '</td><td><button class="btn-edit" onclick="editCarModel(${m.id}, ${m.brand_id}, ' + ${m.name} + ', ' + (m.production_years || '') + ')">Ред.</button><button class="btn-delete" onclick="deleteCarModel(${m.id})">Уд.</button></td>`;
+                    tr.innerHTML = `<td${m.id}</td><td>${(m.brand || '-')}</td><td>${m.name}</td><td>${(m.production_years || '-')}</td><td><button class="btn-edit" onclick="editCarModel(${m.id}, ${m.brand_id}, ${m.name},${(m.production_years || '')})">Ред.</button><button class="btn-delete" onclick="deleteCarModel(${m.id})">Уд.</button></td>`;
                     tbody.appendChild(tr);
                 });
             } catch (e) { console.error('Ошибка загрузки моделей:', e); }
@@ -439,7 +439,7 @@
                 tbody.innerHTML = '';
                 categories.forEach(c => {
                     const tr = document.createElement('tr');
-                    tr.innerHTML = `<td' + ${c.id} + '</td><td>' + ${c.category_name} + '</td><td>' + (${c.description} || '-') + '</td><td><button class="btn-edit" onclick="editPartCategory(${c.id}, ' + ${c.category_name} + ', ' + (${c.description} || '') + ')">Ред.</button><button class="btn-delete" onclick="deletePartCategory(${c.id})">Уд.</button></td>`;
+                    tr.innerHTML = `<td' + ${c.id} </td><td> ${c.category_name} </td><td> (${c.description} || '-') </td><td><button class="btn-edit" onclick="editPartCategory(${c.id}, ${c.category_name}, ${(c.description || '')})">Ред.</button><button class="btn-delete" onclick="deletePartCategory(${c.id})">Уд.</button></td>`;
                     tbody.appendChild(tr);
                 });
             } catch (e) { console.error('Ошибка загрузки категорий:', e); }
@@ -452,7 +452,7 @@
                 tbody.innerHTML = '';
                 manufacturers.forEach(m => {
                     const tr = document.createElement('tr');
-                    tr.innerHTML = `<td' + ${m.id} + '</td><td>' + ${m.name} + '</td><td>' + (${m.country} || '-') + '</td><td>' + (${m.quality_rating} || '-') + '</td><td><button class="btn-edit" onclick="editPartManufacturer(${m.id}, ' + ${m.name} + ', ' + (${m.country} || '') + ', ${m.quality_rating || 0})">Ред.</button><button class="btn-delete" onclick="deletePartManufacturer(${m.id})">Уд.</button></td>`;
+                    tr.innerHTML = `<td${m.id} </td><td> ${m.name} </td><td> (${m.country} || '-') </td><td> ${(m.quality_rating || '-')} </td><td><button class="btn-edit" onclick="editPartManufacturer(${m.id}, ${m.name}, ${(m.country || '')}, ${m.quality_rating || 0})">Ред.</button><button class="btn-delete" onclick="deletePartManufacturer(${m.id})">Уд.</button></td>`;
                     tbody.appendChild(tr);
                 });
             } catch (e) { console.error('Ошибка загрузки производителей:', e); }
@@ -465,7 +465,7 @@
                 tbody.innerHTML = '';
                 parts.forEach(p => {
                     const tr = document.createElement('tr');
-                    tr.innerHTML = `<td' + ${p.id} + '</td><td>' + ${p.part_number} + '</td><td>' + ${p.name} + '</td><td>' + ${p.category_id} + '</td><td>' + ${p.price} + '</td><td>' + ${p.quantity_in_stock} + '</td><td><button class="btn-edit" onclick="editAutoPart(${p.id}, ' + ${p.part_number} + ', \'${p.name}\', ' + (${p.description} || '') + ', ${p.category_id}, ${p.manufacturer_id}, ${p.price}, ${p.quantity_in_stock})">Ред.</button><button class="btn-delete" onclick="deleteAutoPart(${p.id})">Уд.</button></td>`;
+                    tr.innerHTML = `<td' + ${p.id} </td><td> ${p.part_number} </td><td> ${p.name} </td><td> ${p.category_id} </td><td> ${p.price} </td><td> ${p.quantity_in_stock} </td><td><button class="btn-edit" onclick="editAutoPart(${p.id}, ${p.part_number}, \'${p.name}\', ${(p.description || '')}, ${p.category_id}, ${p.manufacturer_id}, ${p.price}, ${p.quantity_in_stock})">Ред.</button><button class="btn-delete" onclick="deleteAutoPart(${p.id})">Уд.</button></td>`;
                     tbody.appendChild(tr);
                 });
             } catch (e) { console.error('Ошибка загрузки запчастей:', e); }
@@ -478,11 +478,16 @@
                 tbody.innerHTML = '';
                 comps.forEach(c => {
                     const tr = document.createElement('tr');
-                    tr.innerHTML = `<td' + ${c.id} + '</td><td>' + ${c.part_id} + '</td><td>' + ${c.car_model_id} + '</td><td>' + (${c.compatibility_notes} || '-') + '</td><td>' + ${c.installation_complexity} + '</td><td><button class="btn-edit" onclick="editPartCompatibility(${c.id}, ${c.part_id}, ${c.car_model_id}, ' + (${c.compatibility_notes} || '') + ', ${c.installation_complexity})">Ред.</button><button class="btn-delete" onclick="deletePartCompatibility(${c.id})">Уд.</button></td>`;
+                    tr.innerHTML = `<td' + ${c.id} </td><td> ${c.part_id} </td><td> ${c.car_model_id} </td><td> (${c.compatibility_notes} || '-') </td><td> ${c.installation_complexity} </td><td><button class="btn-edit" onclick="editPartCompatibility(${c.id}, ${c.part_id}, ${c.car_model_id},  ${(c.compatibility_notes || '')}, ${c.installation_complexity})">Ред.</button><button class="btn-delete" onclick="deletePartCompatibility(${c.id})">Уд.</button></td>`;
                     tbody.appendChild(tr);
                 });
             } catch (e) { console.error('Ошибка загрузки совместимости:', e); }
         }
+
+        
+
+                
+        
 
         async function deleteCarBrand(id) {
             if (!confirm('Удалить бренд id=' + id + '?')) return;
